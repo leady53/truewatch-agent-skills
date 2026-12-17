@@ -1,0 +1,76 @@
+# TrueWatch DQL Querying Primer & Guardrails
+
+Use this reference whenever writing or executing DQL (DataKit Query Language) queries via Owl MCP/CLI (`owl.data.simple_query`) or TrueWatch OpenAPI (`POST /api/v1/df/query_data`).
+
+## 1. DQL Syntax Primer
+
+A DQL query follows this structure:
+
+```text
+<Namespace>('<index_name>')::<source>:(<select_fields>){<where_filter>}[<timeframe>] BY <group_tags>
+```
+
+- **Namespace** (`L`, `SL`, `M`, `E`, `T`, `R`, `N`, `P`, `LLM`): Required data domain. Discover available namespaces with `owl.data.show_dql_namespace`.
+- **`('<index_name>')`**: Optional log index (e.g., `L('web-access')::...`). Omitting `('<index_name>')` (`L::...`) queries the `default` index.
+- **`<source>`**: Measurement or log `source` name (e.g., `nginx`, `http_requests`, `agent_runtime`). Use `owl.logging.list` / `owl.metric.list` to verify exact names.
+- **`(<select_fields>)`**: Columns or aggregations (`*`, `count(*)`, `sum(field)`, `last(field)`, `count_distinct(field)`).
+- **`{<where_filter>}`**: Conditions using lowercase `and`, `or`, `not` (e.g., `{status = 'error' and service != ''}`).
+- **`[<timeframe>]`**: Optional relative window (e.g., `[15m]`, `[1h]`) when not supplied by API `timeRange`.
+- **`BY <group_tags>`**: Grouping dimensions (e.g., `BY host`).
+
+## 2. Runnable `owl.data.simple_query` Example
+
+`owl.data.simple_query` expects separate structured parameters (do not pass `BY` inside `group_by_clause`; timestamps are **13-digit integer milliseconds**):
+
+```json
+{
+  "namespace": "L",
+  "index": "default",
+  "source": "nginx",
+  "select_clause": "count(*) as total",
+  "where_clause": "status >= 500 and status <= 599",
+  "group_by_clause": "host",
+  "start_time": 1700000000000,
+  "end_time": 1700000900000,
+  "limit": 100
+}
+```
+
+- Returns flat JSON dicts (`{"host": "web-01", "total": 42}`).
+- **Cursor pagination**: For raw detail rows (`select_clause: "*"`), initialize request `cursor_time` to `end_time` (or `start_time` for `ORDER BY time ASC`), then pass response fields `data.page_info.next_cursor_time` and `data.page_info.next_cursor_token` as request parameters `cursor_time` and `cursor_token` on subsequent pages.
+
+## 3. Runnable `POST /api/v1/df/query_data` Example (OpenAPI)
+
+Use `POST /api/v1/df/query_data` (or `query_data_v1`) when you need bucketed time-series (`interval`) or Owl is unavailable:
+
+```json
+{
+  "queries": [
+    {
+      "qtype": "dql",
+      "query": {
+        "q": "L('default')::`nginx`:(count(*)){status >= 500 and status <= 599} BY `host`",
+        "timeRange": [1700000000000, 1700000900000],
+        "interval": 300,
+        "maxPointCount": 2500
+      }
+    }
+  ]
+}
+```
+
+- **Nest `timeRange` inside `queries[0].query`**: A top-level `timeRange` alone is ignored by standard `L::`/`M::` queries (defaults to 15m); pass `timeRange` inside `queries[0].query` (for `E::` event queries, passing it at both levels ensures compatibility across API versions).
+- **Use `interval` instead of inline `[::5m]`**: Passing `[::5m]` inside `q` can raise `ft.DqlParseError`. Pass `'interval': 300` (or `900`) and `'maxPointCount': 2500` in the `query` object.
+
+## 4. Query Guardrails & Pitfalls
+
+1. **Event Center (`E` Namespace — `owl.event.list` vs `E::` DQL)**:
+   - `owl.event.list` (`/api/v1/events/abnormal/list`) returns **unrecovered abnormal events only** (`warning`/`error`/`critical`/`fatal`) — it omits `info` audit alerts and recovered events, and returns fields `title`, `status`, `source`, `message`, `time`, `doc_id`.
+   - To audit **complete event history** (including `info`, recovered events, and SIEM rules, which store events in `E::` with `df_source = 'security'`, **not** `SL::*`), query `E::*:(<explicit_df_fields>){ `df_source` != 'change' } [<start_s>:<end_s>] ORDER BY time DESC` via `POST /api/v1/df/query_data` with `timeRange` at **both** top-level and `queries[0].query`.
+   - Unaggregated `E::` queries cap at **50 rows** per request and return one 2-column series (`['time', '<col>']`) per projected field: zip series by index, recursively split windows whenever `len(rows) >= 50`, and cross-check completeness with `E::*:(count(`__docid`)) BY `df_source``.
+2. **Silent 0-Row `order_by` Trap**: Passing an unsupported `order_by` alongside `group_by_clause` in `owl.data.simple_query` can silently return 0 rows. Omit `order_by` when grouping.
+3. **`re()` vs `match()`**: In DQL `where_clause` filters, never use `match('a|b')` with a pipe `|` — `match()` is a full-text token operator that treats `|` literally and silently returns 0 rows. Always use `re('.*(a|b).*')`.
+4. **Unranked `group_by` Pitfall**: `owl.data.simple_query` with `group_by_clause` returns **unranked** groups (`group_info.ranked: false`). Querying a 15m window with `limit: 20` can surface low-count background noise instead of the top spike. Filter by the exact sub-window and entity (IP/host/fingerprint) from an alert before concluding.
+5. **100-Row Default Cap & Cursor Pagination**: `owl.data.simple_query` defaults to `limit: 100` (configurable up to `10000` for raw rows in current Owl schemas, whereas some legacy/OpenAPI endpoints cap at `100` per call). Never assume 100 rows is the full dataset — paginate via request `cursor_time` / `cursor_token` (from `data.page_info.next_cursor_time` / `next_cursor_token`) or backward `end_time = min_timestamp - 1` with unique-ID deduplication (`__docid` or request ID).
+6. **7-Day Window Limit (`604800000 ms`)**: Single `owl.data.simple_query` calls spanning `> 7` days fail parameter validation; chunk multi-day sweeps into `<= 5-day` slices (or `<= 12-hour` slices on high-volume indexes) for both `owl.data.simple_query` and `/api/v1/df/query_data`.
+7. **Monitor Ingestion-Lag Offset**: Programmable checkers commonly query `[event_time - 180s - window, event_time - 180s]` as an ingestion-lag buffer (authoring convention, not platform-enforced). When inspecting raw logs for an alert, query `[event_time - 600s, event_time]` for 5m monitors (or `[event_time - 1200s, event_time]` for 15m monitors) so bursts ending 3–5 minutes before event creation are not missed.

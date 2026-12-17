@@ -1,0 +1,70 @@
+---
+name: truewatch
+description: >-
+  Use when querying TrueWatch logs/metrics (DQL), authoring or tuning Monitors
+  & Arbiter DSL, writing SIEM Security Rules or DataKit Pipelines, building
+  Dashboards, monitoring AgentMeter AI telemetry, triaging alerts/forensics,
+  calling OpenAPI v1, or troubleshooting SAML 2.0 SSO alongside Owl MCP / Owl
+  CLI (with direct OpenAPI REST fallback).
+---
+
+# TrueWatch Operations & Engineering Guide
+
+Use this skill for any TrueWatch task: querying logs/metrics (DQL), authoring or tuning Monitors (`simpleCheck` / `programmableCheck`), writing SIEM Security Rules (`srul_*`) and DataKit Pipelines (`pl_*`), building Dashboards, monitoring AI agents (`agent_runtime`), triaging alerts/forensics, calling OpenAPI v1, or troubleshooting SAML/OIDC SSO.
+
+## 1. TrueWatch Glossary
+
+- **DQL (DataKit Query Language)**: TrueWatch's query language (`Namespace('index')::source:(fields){filter} BY tags`). Common namespaces: `L` (Logs), `SL` (Security Logs), `M` (Metrics), `E` (Events), `T` (Traces), `R` (RUM), `N` (Network), `P` (Profiling), `LLM` (LLM Observability).
+- **Arbiter DSL**: TrueWatch's Go-lexed Python-like scripting language used inside `programmableCheck` monitors (`rul_*`) and SIEM Security Rules (`srul_*`).
+- **DataKit / OpenWay**: DataKit is the collector agent; OpenWay (`<region>-openway.truewatch.com`) is the SaaS ingestion gateway.
+- **Object ID Prefixes**: `rul_` (Monitor), `srul_` (SIEM Security Rule), `altpl_` (Alert Policy), `notify_` (Notification Object), `pl_` (Pipeline), `lgim_` (Log Index), `lqrl_` (Data Access Rule), `dial_` (Synthetic Task), `sso_` (SSO Provider), `role_` (RBAC Role), `wsak_` (Workspace API Key).
+
+## 2. Owl-First + Live Documentation Strategy
+
+Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Note that MCP clients often prefix tool names (e.g., `mcp__<server>__owl_data_simple_query` or `exec_tool` wrapping `owl.*`); match by the suffix (`owl.*` / `mdsearch_*`).
+
+1. **Discover Live Workspace Schemas First**: Call `owl.data.show_dql_namespace` → `owl.log_index.list` → `owl.logging.list` / `owl.metric.list` / `owl.field_schema.search` before writing DQL.
+2. **Search Official Docs Live (`mdsearch` / Docs Portal)**: When Owl is connected, call `mdsearch_search` with a targeted `path_prefix` (`en/open-api/`, `en/dql/`, `en/monitoring/`, `en/siem/`, `en/pipeline/`, `en/scene/`, `en/management/`, `en/datakit/`, `en/integrations/`, `en/owl/`) + `mdsearch_document`. Otherwise search `https://docs.truewatch.com/`.
+3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.1.0 / 2026-12; always check the connected Owl tool list first)*:
+
+| Capability | Owl MCP / Owl CLI | Direct OpenAPI REST (`/api/v1/*`) |
+| :--- | :--- | :--- |
+| DQL queries & schema discovery | `owl.data.*`, `owl.logging.list`, `owl.metric.list`, `owl.field_schema.*` | `POST /api/v1/df/query_data` (bucketed `interval` / fallback) |
+| Event Center (`E` namespace) | `owl.event.list`, `owl.event.get`, `owl.event.resolve` | `/api/v1/event/*` |
+| Monitors (`rul_*`) | `owl.monitor.list`, `owl.monitor.get`, `owl.monitor.upsert` | `GET/POST /api/v1/checker/*` |
+| SIEM Security Rules (`srul_*`) | **Not exposed** | `POST /api/v1/security_rule/{add,set_disable,{uid}/modify}` |
+| Alert Policies (`altpl_*`) & Notify (`notify_*`) | **Not exposed** | `POST /api/v1/alert_policy/{add_v2,{uid}/modify_v2}`, `/notify_object/*` |
+| DataKit Pipelines (`pl_*`) | `owl.pipeline.list`, `owl.pipeline.validate` (read/test only) | `POST /api/v1/pipeline/{add,{uid}/modify}`, `GET /api/v1/pipeline/{uid}/get` |
+| Dashboards | `owl.dashboard.create`, `owl.dashboard.replace` (where enabled) | Dashboard template / OpenAPI import |
+| SSO, RBAC, Log Indexes, Data Access | **Not exposed** | `/api/v1/sso/*`, `/role/*`, `/log_index_cfg/*`, `/data_query_rule/*` |
+
+## 3. Regional SaaS Endpoints
+
+| Region | OpenAPI Base URL | Owl MCP Endpoint | Owl CLI Registry | Auth & Auth-API |
+| :--- | :--- | :--- | :--- | :--- |
+| Oregon (`us1`) | `https://us1-openapi.truewatch.com` | `https://us1-owl-mcp.truewatch.com/mcp` | `https://us1-owl-api.truewatch.com` | `https://us1-auth.truewatch.com` · `us1-auth-api.truewatch.com` |
+| Frankfurt (`eu1`) | `https://eu1-openapi.truewatch.com` | `https://eu1-owl-mcp.truewatch.com/mcp` | `https://eu1-owl-api.truewatch.com` | `https://eu1-auth.truewatch.com` · `eu1-auth-api.truewatch.com` |
+| Singapore (`ap1`) | `https://ap1-openapi.truewatch.com` | `https://ap1-owl-mcp.truewatch.com/mcp` | `https://ap1-owl-api.truewatch.com` | `https://ap1-auth.truewatch.com` · `ap1-auth-api.truewatch.com` |
+| South Africa (`za1`) | `https://za1-openapi.truewatch.com` | `https://za1-owl-mcp.truewatch.com/mcp` | `https://za1-owl-api.truewatch.com` | `https://za1-auth.truewatch.com` · `za1-auth-api.truewatch.com` |
+| Jakarta (`id1`) | `https://id1-openapi.truewatch.com` | `https://id1-owl-mcp.truewatch.com/mcp` | `https://id1-owl-api.truewatch.com` | `https://id1-auth.truewatch.com` · `id1-auth-api.truewatch.com` |
+| UAE (`me1`) | `https://me1-openapi.truewatch.com` | `https://me1-owl-mcp.truewatch.com/mcp` | `https://me1-owl-api.truewatch.com` | `https://me1-auth.truewatch.com` · `me1-auth-api.truewatch.com` |
+
+## 4. Credential Hygiene, Write Confirmation & Safety Rules
+
+- **Credentials**: Load `TRUEWATCH_API_KEY` (`DF-API-KEY`) and `TRUEWATCH_BASE_URL` from env vars or your OS secret manager. Never hardcode, print, or commit keys, and redact `uploadData`, `clientSecret`, `secret`, `privateKey`, `cert`, `certificate`, `password`, `token`, `accessKey`, and `secretKey` before printing API responses.
+- **Confirm Before Writes**: Always ask the user for confirmation before executing any create/update/disable/delete mutation (via Owl or OpenAPI). On Owl MCP `503 ft.OwlForwardSignatureUnavailable`, automatic OpenAPI fallback is safe for **read-only** queries, but require explicit user approval before executing OpenAPI fallback writes.
+- **Snapshot & Preserve Policy Bindings**: Always save `GET .../get` JSON before modifying any monitor, SIEM rule, alert policy, or SSO provider. Because `GET /checker/{uid}/get` returns `alertPolicyInfos` while `POST /modify` expects `alertPolicyUUIDs`, always map `[p["uuid"] for p in d.get("alertPolicyInfos", [])]` (passing `[]` silently unbinds all policies).
+- **Backtest & Verify**: Run a quick 15m live smoke test before deploying basic monitors; for security detections, backtest candidate DQL filters against at least **30 days** of live traffic (chunked per [`references/dql-querying.md`](./references/dql-querying.md), or the full available window if retention is `< 30d`, noting the shorter span). For changes introducing new pipeline fields, backtest the underlying raw fields first, validate via `owl.pipeline.validate`, and observe a post-deploy bake before enabling dependent monitors. Always re-fetch via `/get` after any mutation.
+
+## 5. On-Demand Playbooks (`./references/`)
+
+| Playbook | Load When... |
+| :--- | :--- |
+| [`references/dql-querying.md`](./references/dql-querying.md) | Writing DQL queries, calling `owl.data.simple_query` or `/api/v1/df/query_data`, paginating >100 rows, or handling 7-day / `group_by` / lag traps. |
+| [`references/openapi-crud.md`](./references/openapi-crud.md) | Calling OpenAPI v1 directly, handling `HTTP 406` / `503` MCP fallbacks, or mutating Alert Policies, Notify Objects, Pipelines, Roles, or Log Indexes. |
+| [`references/monitors-and-arbiter.md`](./references/monitors-and-arbiter.md) | Creating `simpleCheck` / `programmableCheck` monitors, writing Arbiter DSL scripts, tuning WAF/Bot/Error monitors, or formatting Lark alert cards. |
+| [`references/siem-and-pipelines.md`](./references/siem-and-pipelines.md) | Authoring SIEM Security Rules (`srul_*`), shifted tumbling windows, SIEM scripts, or DataKit Pipeline scripts (`pl_*`) and timestamp parsing. |
+| [`references/log-triage-and-forensics.md`](./references/log-triage-and-forensics.md) | Triaging alerts, classifying attacks vs. false positives, or building forensic log export bundles. |
+| [`references/dashboards.md`](./references/dashboards.md) | Building or fixing Dashboard JSON (24-column grid, Singlestat spinner, monochrome series colors, gauge rollup multi-counting). |
+| [`references/agent-meter.md`](./references/agent-meter.md) | Querying `M::agent_runtime`, building AgentMeter dashboards, writing quota/cost/burst monitors, or troubleshooting AgentMeter ingestion. |
+| [`references/sso-troubleshooting.md`](./references/sso-troubleshooting.md) | Diagnosing SAML 2.0 login failures, `/redirect_error` codes, Microsoft Entra ID claim mappings, or SAML `AuthnRequest` verification. |
