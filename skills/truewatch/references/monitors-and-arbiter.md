@@ -101,6 +101,7 @@ for s in res['series'] {
 6. **DQL List Type Homogeneity**: Elements in `in [...]` must have identical types: `ClientASN not in [64512]` (integer), `ClientIP not in ['192.0.2.1', '198.51.100.2']` (quoted strings).
 7. **Empty-Series Safe Reads**: Initialize `cnt = 0` and iterate `for s in res['series'] { for elem in s { cnt = elem['columns']['Col'] } }` instead of calling `len(...)` or indexing `res['series'][0][0]` directly, as empty results raise runtime exceptions.
 8. **Summary Fields & Deep-Link Parity**: Never define summary breakdown fields contradicting the monitor's DQL filter; align denominators across the full `[start_time, end_time]` window; mirror core filter predicates into any linked log query so log links match the triggering cohort.
+9. **Conditional Secondary Lookups & Safe Interpolation**: When a `programmableCheck` enriches triggering events with a wider-window `dql("... [24h] ...")` or `[7d]` lookup, collect candidates first and run secondary queries only inside `if (len(candidates) > 0)` so quiet ticks execute a single query. Validate any extracted ID with `match(id, "^[0-9a-fA-F-]+$")` before `strfmt` interpolation into DQL, and strip JSON-encoded quotes via proven `match(val, '^"(.*)"$')` rather than assuming unverified string builtins.
 
 ## 4. Webhook & Chat Notification Formatting Hygiene
 

@@ -4,7 +4,7 @@ Use this reference when creating, modifying, or debugging TrueWatch SIEM Securit
 
 ## 1. SIEM Security Rules (`srul_*`)
 
-TrueWatch SIEM rules run periodically on the backend to query logs, correlate events, and emit security events via `trigger()`. Owl MCP/CLI does **not** expose SIEM CRUD — use OpenAPI `/api/v1/security_rule/*` (see [`openapi-crud.md`](./openapi-crud.md)).
+TrueWatch SIEM rules run periodically on the backend to query logs, correlate events, and emit security events via `trigger()`. Security Center supports three detection rule types: **`SIEM`** (logs/events), **`CSPM`** (cloud posture checks), and **`ABA`** (Agent Behavior Analysis). Owl MCP/CLI does **not** expose detection rule CRUD — use OpenAPI `/api/v1/security_rule/*` (see [`openapi-crud.md`](./openapi-crud.md)).
 
 ### Console Import Format vs. OpenAPI `POST /api/v1/security_rule/add`
 
@@ -62,6 +62,7 @@ Enforce `time_ns >= <win_start_ns> and time_ns < <win_end_ns>` in `dql(...)` for
   - `cast(val, "str" | "int" | "float")`, `len(collection)`, `strfmt(...)`.
   - `match(str, regex)` → `(subgroups, is_match_bool)` (always unpack; use `(?i)` for case-insensitive).
   - `trigger(result=str, status="critical"|"high"|"medium"|"low", dimension_tags=dict)`.
+  - For the full Arbiter built-in catalog (e.g., `dql_series_get`, `dql_timerange_get`, `gjson`, `cidr`, `trim`, `lowercase`, `dump_json`, `valid_json`, `url_decode`), query `mdsearch_search` (`path_prefix: "en/security/"`) or consult `https://docs.truewatch.com/en/security/builtin-functions/` (or upstream mirror `https://docs.guance.com/en/security/builtin-functions/`). Test less-common built-ins in the console preview/validator before deploying to production rules.
 - **Syntax**: `&&`, `||`, `!`, `if (cond) { ... } elif (cond) { ... } else { ... }` (braces `{}` mandatory), `"key" in dict`, `val == nil`. Arbiter DSL has **no ternary operator (`?:`)** — use explicit `if ... { ... } else { ... }` blocks.
 - **Server-Side Filtering + `ORDER BY time DESC LIMIT`**: Never run unfiltered `dql("... ORDER BY time ASC")` on high-volume daily streams — row caps keep the *oldest* events and silently drop recent activity. Push indexed filters into DQL and append `ORDER BY time DESC LIMIT <N>`.
 - **Variable-Before-Use & Case-Insensitive Allowlists**: Always compute derived display variables (`ip_label`, `src_display`) **above** `result = (...)` (Arbiter crashes silently on undefined variables before `trigger()`). Use `match(val, "(?i)^...$")` for case-insensitive UPN/path matching, and prefer approved-only allowlists (calibrated from 7d live fleet baselines) over narrow blocklists.
@@ -88,9 +89,9 @@ Pipelines parse, scrub, and enrich incoming raw telemetry before indexing.
 - **Local Pipeline**: Runs on the DataKit collector to reduce bandwidth/CPU. On DataKit `< 1.5.0`, local pipeline filenames must match the source name (e.g., `nginx.p` for `source = "nginx"`); on `>= 1.5.0`, pipelines can be mapped explicitly. Remote-synced pipelines live under `<datakit_dir>/pipeline_remote/<category>/`.
 - **Central Pipeline**: Runs at the TrueWatch ingestion endpoint; ideal for SaaS logpush, access logs, traces, and synthetics.
 - **Common Functions**: `add_pattern()`, `grok()`, `json()`, `default_time()`, `geoip()`, `parse_date()`, `datetime()`, `replace()`.
-- **Testing & Validation**:
-  - **Owl (`owl.pipeline.validate`)**: Pass **raw** non-base64 `testData` array (`[{"message": "..."}]` for `dataType="json"`, `["raw line"]` for `message`, `["cpu,host=test usage=1"]` for `line_protocol`).
-  - **OpenAPI (`POST /api/v1/pipeline/add` / `/{uid}/modify`)**: Requires `testData` as **single-line** base64 with no `\n` breaks (strip `"status"`).
+- **Testing, Validation & Creation**:
+  - **Owl Workflow (`sample` → `validate` → `create`)**: Call `owl.pipeline.sample` to fetch up to 3 real workspace records returning ready-to-use `dataType` + `testData`, validate with `owl.pipeline.validate` (raw non-base64 `testData` array: `[{"message": "..."}]` for `dataType="json"`, `["raw line"]` for `message`, `["cpu,host=test usage=1"]` for `line_protocol`), and create new pipelines via `owl.pipeline.create` (after user confirmation).
+  - **OpenAPI (`/add`, `/{uid}/modify`, `/batch_set_disable`)**: Modifying or disabling existing pipelines still requires OpenAPI, which expects `testData` as **single-line** base64 with no `\n` breaks (strip `"status"`).
   - **Influx Line Protocol**: `measurement,tag1=val1 field1=1.0,field2=2i,field3="str" <timestamp_ns>`.
 
 ### Pipeline Gotchas
@@ -103,3 +104,4 @@ Pipelines parse, scrub, and enrich incoming raw telemetry before indexing.
 7. **`drop_key()` Ordering & Distinct Missing-Value Sentinels**: Never `drop_key()` an extracted fallback variable (e.g., an embedded `ipaddr` attribute) before downstream enrichment blocks read it — doing so silently turns populated events into `"Unknown"`. Use distinct display sentinels so provider-omitted IPs (e.g., system or internal service events) stay distinguishable from unexpected parse failures (`"Unknown"`).
 8. **Coalescing Nullable `BY` Fields After `== nil` Logic**: Missing fields in monitor `BY` clauses render literal `<nil>` in alert templates and can split DQL groups. Coalesce empty fields (e.g., `cluster-scope`, `*`) at the **end** of the pipeline — strictly **after** any `field == nil` detection checks (such as cluster-wide `all_ns` flags or `cluster/ns` concatenation). Never coalesce optional monitor `BY` fields to `""` (empty string) — TrueWatch renders empty `BY` tags as literal `"{{ field }}"` in Jinja alert templates; use a non-empty sentinel like `"-"` instead.
 9. **`owl.pipeline.validate` `dataType` (`json` vs `message`)**: Pipelines that parse raw JSON via `json(_, field, out)` require `dataType: "message"` with stringified JSON items in `testData`; passing `dataType: "json"` with object items parses top-level keys directly and leaves `json(_, ...)` extractions `null`.
+10. **DataKit `ENV_HTTP_PUBLIC_APIS` Strict Delimiter**: DataKit splits `ENV_HTTP_PUBLIC_APIS` strictly on `,` without trimming whitespace — spaces after commas (e.g., `"/, /v1/write/metric"`) cause `HTTP 403 datakit.publicAccessDisabled`. Setting `ENV_HTTP_PUBLIC_APIS` also overrides defaults, so list every required endpoint explicitly without spaces (e.g., `"/,/v1/ping,/v1/write/logstreaming,/v1/write/metric,/metrics"`).
