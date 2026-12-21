@@ -1,6 +1,6 @@
 # TrueWatch Dashboards Reference
 
-Use this reference when designing, building, deploying, or debugging TrueWatch Dashboard JSON templates (via `owl.dashboard.create` / `owl.dashboard.replace` when enabled, or TrueWatch dashboard import/OpenAPI).
+Use this reference when designing, building, deploying, or debugging TrueWatch Dashboard JSON templates — via **Owl CLI** (`owl.dashboard.{list,get,create,replace}`, which are **CLI-only** and not exposed in Owl MCP) or via Console template import / OpenAPI when using MCP.
 
 ## 1. 24-Column Responsive Grid Layout
 

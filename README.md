@@ -6,7 +6,7 @@ Agent Skills (following the [Agent Skills](https://agentskills.io) standard) for
 
 | Skill | Version | Description |
 | :--- | :--- | :--- |
-| [`skills/truewatch`](./skills/truewatch/SKILL.md) | `1.2.0` | End-to-end TrueWatch operations, DQL querying, monitor/SIEM/pipeline authoring, alert triage, dashboards, AgentMeter, and Microsoft Entra ID SAML 2.0 troubleshooting. |
+| [`skills/truewatch`](./skills/truewatch/SKILL.md) | `1.2.1` | End-to-end TrueWatch operations, DQL querying, monitor/SIEM/pipeline authoring, alert triage, dashboards, AgentMeter, and Microsoft Entra ID SAML 2.0 troubleshooting. |
 
 ## Installation
 

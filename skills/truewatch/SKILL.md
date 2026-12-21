@@ -21,25 +21,27 @@ Use this skill for any TrueWatch task: querying logs/metrics (DQL), authoring or
 
 ## 2. Owl-First + Live Documentation Strategy
 
-Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Remote Owl MCP defaults to **facade mode** (`list_catalogs` → `list_tools(catalog_id)` → `exec_tool(tool_name, parameters)`); in static mode, clients call business tools directly from `tools/list` (often prefixed like `mcp__<server>__owl_data_simple_query` — match by the `owl.*` / `mdsearch_*` suffix).
+Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Auto-detect whichever transport is available:
+- **Owl MCP**: Default **facade mode** (`list_catalogs` → `list_tools(catalog_id)` → `exec_tool(tool_name, parameters)`); in static mode, call business tools directly from `tools/list` (often prefixed like `mcp__<server>__owl_data_simple_query` — match by the `owl.*` / `mdsearch_*` suffix).
+- **Owl CLI**: When `owl` is available in the shell, run `owl sync`, `owl list -c <cat>`, `owl show <tool>`, `owl validate <tool>`, and `owl exec <tool> -p '{...}' -f json` (pass `--profile <name>` explicitly when managing multiple profiles). For data queries, use `owl.data.simple_query_file` (same structured params, file-backed) or `owl.data.check_dql` → `owl.data.query` (full raw DQL/PromQL with ranked `SORDER BY ... SLIMIT`).
 
 1. **Discover Live Workspace Schemas First**: Call `owl.data.show_dql_namespace` → `owl.log_index.list` → `owl.logging.list` / `owl.metric.list` / `owl.field_schema.search` before writing DQL.
 2. **Search Official Docs Live (`mdsearch` / Docs Portals)**: When Owl is connected, call `mdsearch_catalog` to inspect available directories, then `mdsearch_search` with a targeted `path_prefix` (`en/open-api/`, `en/dql/`, `en/monitoring/`, `en/siem/`, `en/security/`, `en/pipeline/`, `en/scene/`, `en/synthetic-tests/`, `en/management/`, `en/datakit/`, `en/integrations/`, `en/owl/`) + `mdsearch_document`. Otherwise search `https://docs.truewatch.com/en/` — and optionally cross-check `https://docs.guance.com/en/` as a secondary upstream English docs mirror that can sometimes be more up to date for shared platform features (DQL, Arbiter, Pipelines, Owl, AgentMeter), always keeping TrueWatch regional hostnames (`*.truewatch.com`) rather than upstream domains.
-3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.2.0 / 2026-12; always check the connected Owl tool list first)*:
+3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.2.1 / 2026-12; always check the connected Owl tool list first)*:
 
 | Capability | Owl MCP / Owl CLI | Direct OpenAPI REST (`/api/v1/*`) |
 | :--- | :--- | :--- |
-| DQL queries & schema discovery | `owl.data.*`, `owl.logging.list`, `owl.metric.list`, `owl.field_schema.*`, `owl.log_index.{list,get}`, `owl.workspace.data_authorized.list`, `owl.external_datasource.*`, `owl.logging.cluster_task.*` | `POST /api/v1/df/query_data` (bucketed `interval` / fallback) |
+| DQL queries & schema discovery | `owl.data.simple_query` *(MCP)*; `owl.data.{simple_query_file,query,check_dql,search_dql_docs}` *(CLI)*; shared: `owl.data.show_dql_namespace`, `owl.logging.list`, `owl.metric.list`, `owl.field_schema.*`, `owl.log_index.{list,get}`, `owl.workspace.data_authorized.list`, `owl.external_datasource.*`, `owl.logging.cluster_task.*` | `POST /api/v1/df/query_data` (bucketed `interval` / fallback) |
 | Event Center (`E` namespace) | `owl.event.list`, `owl.event.get`, `owl.event.resolve` | `/api/v1/event/*` |
 | Monitors (`rul_*`) | `owl.monitor.list`, `owl.monitor.get`, `owl.monitor.upsert` | `GET/POST /api/v1/checker/*` |
 | SIEM Security Rules (`srul_*`) | **Not exposed** | `POST /api/v1/security_rule/{add,set_disable,{uid}/modify}` |
 | Alert Policies (`altpl_*`) & Notify (`notify_*`) | **Not exposed** | `POST /api/v1/alert_policy/{add_v2,{uid}/modify_v2}`, `/notify_object/*` |
 | DataKit Pipelines (`pl_*`) | `owl.pipeline.list`, `owl.pipeline.sample`, `owl.pipeline.validate`, `owl.pipeline.create` | `POST /api/v1/pipeline/{add,{uid}/modify,batch_set_disable}`, `GET /api/v1/pipeline/{uid}/get` |
 | Synthetic Tests (`dial_*`) | `owl.dialing_task.{list,get,regions,batch_modify}` (preview + confirm, up to 20 HTTP tests) | `POST /api/v1/dialing_task/{add,set_disable}` |
-| Dashboards | `owl.dashboard.create`, `owl.dashboard.replace` (where enabled) | Dashboard template / OpenAPI import |
+| Dashboards | `owl.dashboard.{list,get,create,replace}` **(CLI only — not exposed in MCP)** | Dashboard template / OpenAPI import |
 | SSO, RBAC, Data Access, Log Index Writes | **Not exposed** | `/api/v1/sso/*`, `/role/*`, `/log_index_cfg/*`, `/data_query_rule/*` |
 
-*Other live Owl catalogs (check `list_catalogs`): `sensitive_data_scanner`, `incident`, `catalog`, `nbook_note`, `errors`, `infrastructure`.*
+*Other live Owl catalogs (check `list_catalogs` / `owl category list`): `sensitive_data_scanner`, `incident`, `catalog`, `nbook_note`, `errors`, `infrastructure`. Additional CLI-only tools: `owl.data_forwarding.*`, `owl.profiling.{get_summary,parse}`, `owl.catalog.all_topology_query`.*
 
 ## 3. Regional SaaS Endpoints
 
@@ -63,7 +65,7 @@ Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Remote Owl M
 
 | Playbook | Load When... |
 | :--- | :--- |
-| [`references/dql-querying.md`](./references/dql-querying.md) | Writing DQL queries, calling `owl.data.simple_query` or `/api/v1/df/query_data`, paginating >100 rows, or handling 7-day / `group_by` / lag traps. |
+| [`references/dql-querying.md`](./references/dql-querying.md) | Writing DQL queries, calling `owl.data.simple_query` *(MCP)*, `owl.data.{simple_query_file,query}` *(CLI)*, or `/api/v1/df/query_data`, paginating >100 rows, or handling 7-day / `group_by` / lag traps. |
 | [`references/openapi-crud.md`](./references/openapi-crud.md) | Calling OpenAPI v1 directly, handling `HTTP 406` / `503` MCP fallbacks, or mutating Alert Policies, Notify Objects, Pipelines, Roles, or Log Indexes. |
 | [`references/monitors-and-arbiter.md`](./references/monitors-and-arbiter.md) | Creating `simpleCheck` / `programmableCheck` monitors, writing Arbiter DSL scripts, tuning WAF/Bot/Error monitors, or formatting Lark alert cards. |
 | [`references/siem-and-pipelines.md`](./references/siem-and-pipelines.md) | Authoring SIEM Security Rules (`srul_*`), shifted tumbling windows, SIEM scripts, or DataKit Pipeline scripts (`pl_*`) and timestamp parsing. |

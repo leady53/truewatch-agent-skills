@@ -1,12 +1,12 @@
 # TrueWatch Agent Skill
 
-**Version:** `1.2.0` · **Last verified:** `2026-12`
+**Version:** `1.2.1` · **Last verified:** `2026-12`
 
 A customer-ready, cross-agent skill pack that teaches AI coding agents how to work effectively with **TrueWatch** alongside **Owl MCP** or **Owl CLI** (with direct OpenAPI REST fallback).
 
 Rather than duplicating volatile reference documentation, this skill delegates live schema discovery and official documentation lookups (`mdsearch` / `https://docs.truewatch.com/en/` — and optionally `https://docs.guance.com/en/` as a secondary upstream English docs mirror, always keeping `*.truewatch.com` regional endpoints) to Owl, while teaching the authoring patterns, starter templates, workflows, and non-obvious platform gotchas that Owl alone does not cover:
 
-- **DQL Querying Primer & Guardrails** (`owl.data.simple_query`, `/api/v1/df/query_data`, 100-row pagination, 7-day chunking, unranked `group_by`)
+- **DQL Querying Primer & Guardrails** (`owl.data.simple_query` *(MCP)* / `owl.data.{simple_query_file,query}` *(CLI)*, `/api/v1/df/query_data`, 100-row pagination, 7-day chunking, unranked `group_by`)
 - **Monitors & Arbiter DSL** (`simpleCheck` vs `programmableCheck`, starter skeletons, compiler traps, regex escaping, live backtesting)
 - **SIEM Security Rules & DataKit Pipelines** (OpenAPI `/add` vs console import, zero-overlap shifted tumbling windows, pipeline timestamp traps)
 - **OpenAPI v1 CRUD Quirks** (`HTTP 406` headers, silent policy-unbind prevention, `/modify_v2` full-set replacement, MCP `503` fallback)
@@ -38,12 +38,13 @@ Copy the `truewatch/` directory into your agent's skills folder:
 - **Header**: `Authorization: Bearer <your-truewatch-api-key>` *(remote `streamableHttp` Owl MCP rejects `DF-API-KEY` with `401 Unauthorized` and `WWW-Authenticate: Bearer realm="mcp"`; `DF-API-KEY` is used only by Owl CLI and direct OpenAPI REST. Avoid storing plaintext keys in committed MCP config files — prefer environment-variable interpolation or an OS secret manager)*
 
 ### Option B: Owl CLI
-Install Owl CLI per the official guide (`https://docs.truewatch.com/en/owl/install-owl/`). `OWL_TOKEN` is your TrueWatch API key (prompt with `read -rs` / `Read-Host -AsSecureString` to avoid saving keys in shell history):
+Install Owl CLI per the official guide (`https://docs.truewatch.com/en/owl/install-owl/`). Authenticate with **DPoP** (recommended — short-lived Studio code via `owl login --dpop` or `owl profile add <alias>`, avoiding static keys on disk) or with an API key (`OWL_API_KEY` / `OWL_TOKEN`, prompting with `read -rs` / `Read-Host -AsSecureString` to avoid shell history):
 ```bash
 # macOS / Linux (zsh/bash)
 export OWL_REGISTRY_ENDPOINT="https://<region>-owl-api.truewatch.com"
 printf "Enter TrueWatch API Key: " && read -rs OWL_TOKEN && export OWL_TOKEN && echo
 owl sync
+owl exec owl.data.show_dql_namespace -p '{}' -f json
 ```
 ```powershell
 # Windows (PowerShell)
@@ -52,6 +53,7 @@ $sec = Read-Host -AsSecureString "Enter TrueWatch API Key"
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
 try { $env:OWL_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 owl sync
+owl exec owl.data.show_dql_namespace -p '{}' -f json
 ```
 
 ### Option C: Direct OpenAPI REST + Smoke Test

@@ -2,6 +2,17 @@
 
 All notable changes to the TrueWatch Agent Skills repository are documented in this file.
 
+## [1.2.1] - 2026-12-21
+
+### Added
+- First-class dual **Owl MCP & Owl CLI** support across `SKILL.md`, `README.md`, and `references/` so agents auto-adapt to whichever transport is connected.
+- Documented CLI data query workflow in `references/dql-querying.md`: `owl.data.simple_query_file` (file-backed parity with MCP `owl.data.simple_query`), `owl.data.check_dql` → `owl.data.query` (`dql_namespace`, ranked `SORDER BY ... SLIMIT`, and explicit metric-field requirement on `M::`).
+- Added DPoP login guidance (`owl login --dpop` / `owl profile add <alias>`) and smoke-test command (`owl exec owl.data.show_dql_namespace -p '{}' -f json`) in `skills/truewatch/README.md`.
+
+### Changed
+- Clarified **CLI-only** Owl tools (`owl.dashboard.{list,get,create,replace}`, `owl.data_forwarding.*`, `owl.profiling.{get_summary,parse}`, `owl.catalog.all_topology_query`) in `SKILL.md` and `references/dashboards.md`.
+- Updated `references/openapi-crud.md` intro to reflect that pipeline creation is now exposed in Owl while editing/disabling remain OpenAPI-only.
+
 ## [1.2.0] - 2026-12-21
 
 ### Fixed

@@ -95,6 +95,6 @@ For **Claude Code**, rate-limit snapshots are captured via the terminal `statusL
 
 ## 5. `AM::agent_trace` (Agent Session & Trace Telemetry)
 
-Separate from `M::agent_runtime` (per-turn token/cost/quota **metrics**), Agent Monitoring stores session and span **traces** in the `AM` namespace (`source: "agent_trace"`), queryable via `owl.data.simple_query` (`namespace: "AM"`):
+Separate from `M::agent_runtime` (per-turn token/cost/quota **metrics**), Agent Monitoring stores session and span **traces** in the `AM` namespace (`source: "agent_trace"`), queryable via `owl.data.simple_query` *(MCP)* or `owl.data.simple_query_file` / `owl.data.query` *(CLI)* (`namespace` / `dql_namespace: "AM"`):
 - **Session / Span Keys**: `session_id`, `trace_id`, `span_id`, `parent_id`, `duration`, `status`, `user_name`, `agent_name`, `service`, `claude_surface`.
 - **GenAI Attributes**: `gen_ai_operation_name`, `gen_ai_provider_name`, `gen_ai_request_model`, `gen_ai_response_model`, `gen_ai_usage_input_tokens`, `gen_ai_usage_output_tokens`, `gen_ai_usage_cache_read_input_tokens`, `gen_ai_usage_cache_creation_input_tokens`.
