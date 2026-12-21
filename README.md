@@ -6,7 +6,7 @@ Agent Skills (following the [Agent Skills](https://agentskills.io) standard) for
 
 | Skill | Version | Description |
 | :--- | :--- | :--- |
-| [`skills/truewatch`](./skills/truewatch/SKILL.md) | `1.1.0` | End-to-end TrueWatch operations, DQL querying, monitor/SIEM/pipeline authoring, alert triage, dashboards, AgentMeter, and Microsoft Entra ID SAML 2.0 troubleshooting. |
+| [`skills/truewatch`](./skills/truewatch/SKILL.md) | `1.2.0` | End-to-end TrueWatch operations, DQL querying, monitor/SIEM/pipeline authoring, alert triage, dashboards, AgentMeter, and Microsoft Entra ID SAML 2.0 troubleshooting. |
 
 ## Installation
 
@@ -33,6 +33,8 @@ Every change to `skills/truewatch/` is checked by `scripts/lint_skill.py` (front
 ```bash
 python3 scripts/lint_skill.py
 ```
+
+**Versioning convention**: Whenever shipping substantive skill updates, bump the version consistently across `CHANGELOG.md`, `README.md`, `skills/truewatch/README.md`, and `skills/truewatch/SKILL.md` (plus any versioned notes in `skills/truewatch/references/`).
 
 ## Support & Safety
 

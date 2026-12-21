@@ -105,11 +105,11 @@ for s in res['series'] {
 
 ## 4. Webhook & Chat Notification Formatting Hygiene
 
-Different notification targets format payloads differently (e.g., Slack `mrkdwn` does **not** render `<br>`, Microsoft Teams supports Markdown/Adaptive Cards, and Email renders standard HTML/Markdown). If your workspace delivers monitor alerts to **Lark (Feishu)** webhook cards *(as of v1.1.0 / 2026-12)*:
+Different notification targets format payloads differently (e.g., Slack `mrkdwn` does **not** render `<br>`, Microsoft Teams supports Markdown/Adaptive Cards, and Email renders standard HTML/Markdown). If your workspace delivers monitor alerts to **Lark (Feishu)** webhook cards *(as of v1.2.0 / 2026-12)*:
 - **Flat Inline Bullets**: Render breakdown fields as top-level bullets (`• **Field**: ...`, `• **Field #2**: ...`) — avoid nested `- ` sub-bullets or `\t` tabs.
 - **Inline `<br>` Spacing**: Lark collapses `\n\n` to zero space and turns standalone `<br>` lines into multi-line gaps. Attach `<br>` inline at line ends (`...<br>\n{{ related_data.summary }}<br>`) and keep interpolated summary blocks free of leading `\n\n`.
 - **8 KB Card Payload Budget**: Lark truncates markdown around 8,192 characters. Keep alert messages within 2,500–5,500 characters by omitting long custom column URL parameters from log links, formatting timestamps as `%.0f,%.0f`, and rendering header rates as plain percentages (`strfmt('%.2f%%', rate)`).
-- **Lark Card 1.0 (`lark_md`) — No Backticks**: TrueWatch sends alerts to Lark using **Card 1.0 `lark_md`** *(as of v1.1.0 / 2026-12)*, which does **not** render `` `inline code` `` — backticks print literally as raw `` ` `` characters on mobile and desktop and provide no escaping. Render structured fields (IPs, emails, actors, event names, resources) as plain text; if genuinely untrusted HTTP fields (paths, User-Agents) need Markdown-link protection, neutralize `](` in the DataKit Pipeline instead.
+- **Lark Card 1.0 (`lark_md`) — No Backticks**: TrueWatch sends alerts to Lark using **Card 1.0 `lark_md`** *(as of v1.2.0 / 2026-12)*, which does **not** render `` `inline code` `` — backticks print literally as raw `` ` `` characters on mobile and desktop and provide no escaping. Render structured fields (IPs, emails, actors, event names, resources) as plain text; if genuinely untrusted HTTP fields (paths, User-Agents) need Markdown-link protection, neutralize `](` in the DataKit Pipeline instead.
 - **Recommended Concise Titles**: Keep alert titles short (~60 chars, e.g., `[Platform] <What happened>`) and place actors, IPs, and volatile counts (`×{{ Result }}`) in the card body to avoid wrapping and chat-preview truncation.
 
 ## 5. SecOps & Web/WAF Monitor Craft

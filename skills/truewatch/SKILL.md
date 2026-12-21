@@ -25,7 +25,7 @@ Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Remote Owl M
 
 1. **Discover Live Workspace Schemas First**: Call `owl.data.show_dql_namespace` → `owl.log_index.list` → `owl.logging.list` / `owl.metric.list` / `owl.field_schema.search` before writing DQL.
 2. **Search Official Docs Live (`mdsearch` / Docs Portals)**: When Owl is connected, call `mdsearch_catalog` to inspect available directories, then `mdsearch_search` with a targeted `path_prefix` (`en/open-api/`, `en/dql/`, `en/monitoring/`, `en/siem/`, `en/security/`, `en/pipeline/`, `en/scene/`, `en/synthetic-tests/`, `en/management/`, `en/datakit/`, `en/integrations/`, `en/owl/`) + `mdsearch_document`. Otherwise search `https://docs.truewatch.com/en/` — and optionally cross-check `https://docs.guance.com/en/` as a secondary upstream English docs mirror that can sometimes be more up to date for shared platform features (DQL, Arbiter, Pipelines, Owl, AgentMeter), always keeping TrueWatch regional hostnames (`*.truewatch.com`) rather than upstream domains.
-3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.1.0 / 2026-12; always check the connected Owl tool list first)*:
+3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.2.0 / 2026-12; always check the connected Owl tool list first)*:
 
 | Capability | Owl MCP / Owl CLI | Direct OpenAPI REST (`/api/v1/*`) |
 | :--- | :--- | :--- |

@@ -1,6 +1,6 @@
 # TrueWatch Agent Skill
 
-**Version:** `1.1.0` · **Last verified:** `2026-12`
+**Version:** `1.2.0` · **Last verified:** `2026-12`
 
 A customer-ready, cross-agent skill pack that teaches AI coding agents how to work effectively with **TrueWatch** alongside **Owl MCP** or **Owl CLI** (with direct OpenAPI REST fallback).
 
