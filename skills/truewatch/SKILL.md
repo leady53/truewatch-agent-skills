@@ -14,29 +14,32 @@ Use this skill for any TrueWatch task: querying logs/metrics (DQL), authoring or
 
 ## 1. TrueWatch Glossary
 
-- **DQL (DataKit Query Language)**: TrueWatch's query language (`Namespace('index')::source:(fields){filter} BY tags`). Common namespaces: `L` (Logs), `SL` (Security Logs), `M` (Metrics), `E` (Events), `T` (Traces), `R` (RUM), `N` (Network), `P` (Profiling), `LLM` (LLM Observability).
+- **DQL (DataKit Query Language)**: TrueWatch's query language (`Namespace('index')::source:(fields){filter} BY tags`). Common namespaces: `L` (Logs), `SL` (Security Logs), `M` (Metrics), `E` (Events), `S` (Security Events), `D` (Synthetics), `O` (Infrastructure Objects), `T` (Traces), `R` (RUM), `N` (Network), `P` (Profiling), `LLM` (LLM Observability), `AM` (Agent Monitoring, `agent_trace`).
 - **Arbiter DSL**: TrueWatch's Go-lexed Python-like scripting language used inside `programmableCheck` monitors (`rul_*`) and SIEM Security Rules (`srul_*`).
 - **DataKit / OpenWay**: DataKit is the collector agent; OpenWay (`<region>-openway.truewatch.com`) is the SaaS ingestion gateway.
 - **Object ID Prefixes**: `rul_` (Monitor), `srul_` (SIEM Security Rule), `altpl_` (Alert Policy), `notify_` (Notification Object), `pl_` (Pipeline), `lgim_` (Log Index), `lqrl_` (Data Access Rule), `dial_` (Synthetic Task), `sso_` (SSO Provider), `role_` (RBAC Role), `wsak_` (Workspace API Key).
 
 ## 2. Owl-First + Live Documentation Strategy
 
-Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Note that MCP clients often prefix tool names (e.g., `mcp__<server>__owl_data_simple_query` or `exec_tool` wrapping `owl.*`); match by the suffix (`owl.*` / `mdsearch_*`).
+Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Remote Owl MCP defaults to **facade mode** (`list_catalogs` → `list_tools(catalog_id)` → `exec_tool(tool_name, parameters)`); in static mode, clients call business tools directly from `tools/list` (often prefixed like `mcp__<server>__owl_data_simple_query` — match by the `owl.*` / `mdsearch_*` suffix).
 
 1. **Discover Live Workspace Schemas First**: Call `owl.data.show_dql_namespace` → `owl.log_index.list` → `owl.logging.list` / `owl.metric.list` / `owl.field_schema.search` before writing DQL.
-2. **Search Official Docs Live (`mdsearch` / Docs Portal)**: When Owl is connected, call `mdsearch_search` with a targeted `path_prefix` (`en/open-api/`, `en/dql/`, `en/monitoring/`, `en/siem/`, `en/pipeline/`, `en/scene/`, `en/management/`, `en/datakit/`, `en/integrations/`, `en/owl/`) + `mdsearch_document`. Otherwise search `https://docs.truewatch.com/`.
+2. **Search Official Docs Live (`mdsearch` / Docs Portals)**: When Owl is connected, call `mdsearch_catalog` to inspect available directories, then `mdsearch_search` with a targeted `path_prefix` (`en/open-api/`, `en/dql/`, `en/monitoring/`, `en/siem/`, `en/security/`, `en/pipeline/`, `en/scene/`, `en/synthetic-tests/`, `en/management/`, `en/datakit/`, `en/integrations/`, `en/owl/`) + `mdsearch_document`. Otherwise search `https://docs.truewatch.com/en/` — and optionally cross-check `https://docs.guance.com/en/` as a secondary upstream English docs mirror that can sometimes be more up to date for shared platform features (DQL, Arbiter, Pipelines, Owl, AgentMeter), always keeping TrueWatch regional hostnames (`*.truewatch.com`) rather than upstream domains.
 3. **Owl vs. Direct OpenAPI Boundary** *(capabilities reflect v1.1.0 / 2026-12; always check the connected Owl tool list first)*:
 
 | Capability | Owl MCP / Owl CLI | Direct OpenAPI REST (`/api/v1/*`) |
 | :--- | :--- | :--- |
-| DQL queries & schema discovery | `owl.data.*`, `owl.logging.list`, `owl.metric.list`, `owl.field_schema.*` | `POST /api/v1/df/query_data` (bucketed `interval` / fallback) |
+| DQL queries & schema discovery | `owl.data.*`, `owl.logging.list`, `owl.metric.list`, `owl.field_schema.*`, `owl.log_index.{list,get}`, `owl.workspace.data_authorized.list`, `owl.external_datasource.*`, `owl.logging.cluster_task.*` | `POST /api/v1/df/query_data` (bucketed `interval` / fallback) |
 | Event Center (`E` namespace) | `owl.event.list`, `owl.event.get`, `owl.event.resolve` | `/api/v1/event/*` |
 | Monitors (`rul_*`) | `owl.monitor.list`, `owl.monitor.get`, `owl.monitor.upsert` | `GET/POST /api/v1/checker/*` |
 | SIEM Security Rules (`srul_*`) | **Not exposed** | `POST /api/v1/security_rule/{add,set_disable,{uid}/modify}` |
 | Alert Policies (`altpl_*`) & Notify (`notify_*`) | **Not exposed** | `POST /api/v1/alert_policy/{add_v2,{uid}/modify_v2}`, `/notify_object/*` |
-| DataKit Pipelines (`pl_*`) | `owl.pipeline.list`, `owl.pipeline.validate` (read/test only) | `POST /api/v1/pipeline/{add,{uid}/modify}`, `GET /api/v1/pipeline/{uid}/get` |
+| DataKit Pipelines (`pl_*`) | `owl.pipeline.list`, `owl.pipeline.sample`, `owl.pipeline.validate`, `owl.pipeline.create` | `POST /api/v1/pipeline/{add,{uid}/modify,batch_set_disable}`, `GET /api/v1/pipeline/{uid}/get` |
+| Synthetic Tests (`dial_*`) | `owl.dialing_task.{list,get,regions,batch_modify}` (preview + confirm, up to 20 HTTP tests) | `POST /api/v1/dialing_task/{add,set_disable}` |
 | Dashboards | `owl.dashboard.create`, `owl.dashboard.replace` (where enabled) | Dashboard template / OpenAPI import |
-| SSO, RBAC, Log Indexes, Data Access | **Not exposed** | `/api/v1/sso/*`, `/role/*`, `/log_index_cfg/*`, `/data_query_rule/*` |
+| SSO, RBAC, Data Access, Log Index Writes | **Not exposed** | `/api/v1/sso/*`, `/role/*`, `/log_index_cfg/*`, `/data_query_rule/*` |
+
+*Other live Owl catalogs (check `list_catalogs`): `sensitive_data_scanner`, `incident`, `catalog`, `nbook_note`, `errors`, `infrastructure`.*
 
 ## 3. Regional SaaS Endpoints
 
@@ -45,9 +48,9 @@ Owl MCP and Owl CLI share the same backend tool registry (`owl.*`). Note that MC
 | Oregon (`us1`) | `https://us1-openapi.truewatch.com` | `https://us1-owl-mcp.truewatch.com/mcp` | `https://us1-owl-api.truewatch.com` | `https://us1-auth.truewatch.com` · `us1-auth-api.truewatch.com` |
 | Frankfurt (`eu1`) | `https://eu1-openapi.truewatch.com` | `https://eu1-owl-mcp.truewatch.com/mcp` | `https://eu1-owl-api.truewatch.com` | `https://eu1-auth.truewatch.com` · `eu1-auth-api.truewatch.com` |
 | Singapore (`ap1`) | `https://ap1-openapi.truewatch.com` | `https://ap1-owl-mcp.truewatch.com/mcp` | `https://ap1-owl-api.truewatch.com` | `https://ap1-auth.truewatch.com` · `ap1-auth-api.truewatch.com` |
+| Singapore (`ap2`) | `https://ap2-openapi.truewatch.com` | `https://ap2-owl-mcp.truewatch.com/mcp` | `https://ap2-owl-api.truewatch.com` | `https://ap2-auth.truewatch.com` · `ap2-auth-api.truewatch.com` |
 | South Africa (`za1`) | `https://za1-openapi.truewatch.com` | `https://za1-owl-mcp.truewatch.com/mcp` | `https://za1-owl-api.truewatch.com` | `https://za1-auth.truewatch.com` · `za1-auth-api.truewatch.com` |
 | Jakarta (`id1`) | `https://id1-openapi.truewatch.com` | `https://id1-owl-mcp.truewatch.com/mcp` | `https://id1-owl-api.truewatch.com` | `https://id1-auth.truewatch.com` · `id1-auth-api.truewatch.com` |
-| UAE (`me1`) | `https://me1-openapi.truewatch.com` | `https://me1-owl-mcp.truewatch.com/mcp` | `https://me1-owl-api.truewatch.com` | `https://me1-auth.truewatch.com` · `me1-auth-api.truewatch.com` |
 
 ## 4. Credential Hygiene, Write Confirmation & Safety Rules
 

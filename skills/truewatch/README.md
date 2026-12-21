@@ -4,7 +4,7 @@
 
 A customer-ready, cross-agent skill pack that teaches AI coding agents how to work effectively with **TrueWatch** alongside **Owl MCP** or **Owl CLI** (with direct OpenAPI REST fallback).
 
-Rather than duplicating volatile reference documentation, this skill delegates live schema discovery and official documentation lookups (`mdsearch` / `docs.truewatch.com`) to Owl, while teaching the authoring patterns, starter templates, workflows, and non-obvious platform gotchas that Owl alone does not cover:
+Rather than duplicating volatile reference documentation, this skill delegates live schema discovery and official documentation lookups (`mdsearch` / `https://docs.truewatch.com/en/` — and optionally `https://docs.guance.com/en/` as a secondary upstream English docs mirror, always keeping `*.truewatch.com` regional endpoints) to Owl, while teaching the authoring patterns, starter templates, workflows, and non-obvious platform gotchas that Owl alone does not cover:
 
 - **DQL Querying Primer & Guardrails** (`owl.data.simple_query`, `/api/v1/df/query_data`, 100-row pagination, 7-day chunking, unranked `group_by`)
 - **Monitors & Arbiter DSL** (`simpleCheck` vs `programmableCheck`, starter skeletons, compiler traps, regex escaping, live backtesting)
@@ -28,14 +28,14 @@ Copy the `truewatch/` directory into your agent's skills folder:
 
 ## Getting Started & Connectivity Check
 
-1. **Identify Your Region**: Check your TrueWatch console URL (`https://<region>-console.truewatch.com`) — `<region>` is one of `us1`, `eu1`, `ap1`, `za1`, `id1`, or `me1`.
+1. **Identify Your Region**: Check your TrueWatch console URL (`https://<region>-console.truewatch.com`) — `<region>` is one of `us1`, `eu1`, `ap1`, `ap2`, `za1`, or `id1`.
 2. **Create a Workspace API Key**: In TrueWatch, go to **Manage > API Key Management** and create a Workspace API Key (recommended over Personal API Keys for clear audit attribution). Grant read permissions for querying/triage, plus Monitor/SIEM/Pipeline/Alert Policy write permissions if authoring rules.
 3. **Configure Owl MCP, Owl CLI, or OpenAPI**:
 
 ### Option A: Owl MCP (Recommended for AI Agents)
 - **Transport**: `streamableHttp`
 - **URL**: `https://<region>-owl-mcp.truewatch.com/mcp`
-- **Header**: `DF-API-KEY: <your-truewatch-api-key>` *(or `Authorization: Bearer <your-truewatch-api-key>` if using a local stdio bridge that expects Bearer; avoid storing plaintext keys in committed MCP config files — prefer environment-variable interpolation or an OS secret manager)*
+- **Header**: `Authorization: Bearer <your-truewatch-api-key>` *(remote `streamableHttp` Owl MCP rejects `DF-API-KEY` with `401 Unauthorized` and `WWW-Authenticate: Bearer realm="mcp"`; `DF-API-KEY` is used only by Owl CLI and direct OpenAPI REST. Avoid storing plaintext keys in committed MCP config files — prefer environment-variable interpolation or an OS secret manager)*
 
 ### Option B: Owl CLI
 Install Owl CLI per the official guide (`https://docs.truewatch.com/en/owl/install-owl/`). `OWL_TOKEN` is your TrueWatch API key (prompt with `read -rs` / `Read-Host -AsSecureString` to avoid saving keys in shell history):

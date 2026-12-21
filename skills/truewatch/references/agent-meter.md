@@ -10,7 +10,7 @@ All AgentMeter interaction and quota metrics reside in the **`agent_runtime`** m
 - `user_name`: Developer email (e.g., `alice@example.com`).
 - `account_email`: Provider / TrueWatch account email.
 - `model_name`: Model ID (e.g., `claude-sonnet-4-6`).
-- `provider_name`: Client/provider name (e.g., `Claude Code`, `Codex`, `WorkBuddy`, `Cursor`).
+- `provider_name`: Client/provider name (e.g., `Claude Code`, `Codex`, `WorkBuddy`, `Kiro IDE`, `QwenWork`, `Cursor`). *(Note: `WorkBuddy` does not currently emit token history or rolling quota windows — missing fields are omitted rather than zero-filled.)*
 - `quota_window`: Quota duration (`5h` for session limit, `7d` for weekly limit).
 - `data_source`: Telemetry origin (e.g., `claude_status_line`).
 
@@ -92,3 +92,9 @@ The AgentMeter desktop client (macOS/Windows/Linux) discovers supported local AI
 For **Claude Code**, rate-limit snapshots are captured via the terminal `statusLine` hook into a local status file polled every 60s:
 - **Rate Limits Frozen / Stale (Claude Code)**: Status line hooks only fire during active **terminal** CLI sessions (GUI desktop apps do not invoke CLI hooks). When the terminal closes or goes idle, the local status JSON preserves the last snapshot until the next terminal prompt.
 - **Quota Discrepancy vs. Provider UI**: Check whether the 5-hour rolling window recently reset on the provider side, and confirm the widget displays `% Used` rather than `% Remaining`.
+
+## 5. `AM::agent_trace` (Agent Session & Trace Telemetry)
+
+Separate from `M::agent_runtime` (per-turn token/cost/quota **metrics**), Agent Monitoring stores session and span **traces** in the `AM` namespace (`source: "agent_trace"`), queryable via `owl.data.simple_query` (`namespace: "AM"`):
+- **Session / Span Keys**: `session_id`, `trace_id`, `span_id`, `parent_id`, `duration`, `status`, `user_name`, `agent_name`, `service`, `claude_surface`.
+- **GenAI Attributes**: `gen_ai_operation_name`, `gen_ai_provider_name`, `gen_ai_request_model`, `gen_ai_response_model`, `gen_ai_usage_input_tokens`, `gen_ai_usage_output_tokens`, `gen_ai_usage_cache_read_input_tokens`, `gen_ai_usage_cache_creation_input_tokens`.
