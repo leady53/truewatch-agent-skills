@@ -2,6 +2,14 @@
 
 All notable changes to the TrueWatch Agent Skills repository are documented in this file.
 
+## [1.2.2] - 2026-12-21
+
+### Added
+- Documented Arbiter DSL float-division requirement for percentage formatting in `references/monitors-and-arbiter.md`: use `pct = (cnt * 100.0) / total` so integer `int64` division does not truncate fractions or render `%!f(int64=100)%` in Go `strfmt('%.2f%%', pct)`.
+
+### Changed
+- Expanded Lark Card 1.0 (`lark_md`) sanitization guidance in `references/monitors-and-arbiter.md` to cover replacing `[` `]` with ASCII `{` `}` inside `[label](url)` Markdown links (avoiding CJK fullwidth spacing gaps) plus strict allowlist validation (`^[a-zA-Z0-9._:/-]+$`) before interpolating values into URL query parameters.
+
 ## [1.2.1] - 2026-12-21
 
 ### Added
