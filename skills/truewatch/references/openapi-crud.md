@@ -1,6 +1,6 @@
 # TrueWatch OpenAPI v1 CRUD & Operational Quirks
 
-Use this reference when calling TrueWatch OpenAPI REST endpoints directly (`https://<region>-openapi.truewatch.com/api/v1/*`) — either for resources Owl MCP/CLI does not expose (`srul_*`, `altpl_*`, `notify_*`, `sso_*`, `role_*`, `lgim_*`, `lqrl_*`, pipeline creation/editing) or when Owl MCP returns a transient gateway error.
+Use this reference when calling TrueWatch OpenAPI REST endpoints directly (`https://<region>-openapi.truewatch.com/api/v1/*`) — either for resources Owl MCP/CLI does not expose (`srul_*`, `altpl_*`, `notify_*`, `sso_*`, `role_*`, `lgim_*`, `lqrl_*`, pipeline editing/disabling) or when Owl MCP returns a transient gateway error.
 
 ## 1. Mandatory Request Headers
 
